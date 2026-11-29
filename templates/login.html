@@ -27,6 +27,15 @@
 <section class="auth-section">
 
     <div class="auth-card">
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="flash {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
 
         <h1>Welcome Back, Ram!</h1>
         <p class="auth-subtitle">
