@@ -1,5 +1,9 @@
+
+import os
 import unittest
-from io import BytesIO
+
+# Use an in-memory SQLite database for automated tests.
+os.environ["DATABASE_URL"] = "sqlite://"
 
 from app import app, db, Student, Textbook, ExchangeRequest, BookReturn
 
@@ -7,23 +11,21 @@ from app import app, db, Student, Textbook, ExchangeRequest, BookReturn
 class RamBookAppTests(unittest.TestCase):
     """Automated route and database tests for RamBook Exchange."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.original_database_uri = app.config.get("SQLALCHEMY_DATABASE_URI")
-
     def setUp(self):
         app.config.update(
             TESTING=True,
             WTF_CSRF_ENABLED=False,
             SECRET_KEY="test-secret-key",
-            SQLALCHEMY_DATABASE_URI="sqlite:///:memory:",
             LOGIN_DISABLED=False,
         )
+
         self.app_context = app.app_context()
         self.app_context.push()
+
         db.session.remove()
         db.drop_all()
         db.create_all()
+
         self.client = app.test_client()
 
     def tearDown(self):
@@ -31,9 +33,14 @@ class RamBookAppTests(unittest.TestCase):
         db.drop_all()
         self.app_context.pop()
 
-    def create_student(self, first_name="Test", last_name="Student",
-                       student_id="123456789", email="test@rams.wssu.edu",
-                       password="Password123"):
+    def create_student(
+        self,
+        first_name="Test",
+        last_name="Student",
+        student_id="123456789",
+        email="test@rams.wssu.edu",
+        password="Password123"
+    ):
         student = Student(
             first_name=first_name,
             last_name=last_name,
@@ -93,10 +100,11 @@ class RamBookAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        student = Student.query.filter_by(email="avery@rams.wssu.edu").first()
+        student = Student.query.filter_by(
+            email="avery@rams.wssu.edu"
+        ).first()
         self.assertIsNotNone(student)
         self.assertTrue(student.check_password("Password123"))
-        self.assertEqual(response.status_code, 200)
 
     def test_registration_rejects_short_password(self):
         response = self.client.post(
@@ -111,7 +119,9 @@ class RamBookAppTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(Student.query.filter_by(email="avery2@rams.wssu.edu").first())
+        self.assertIsNone(
+            Student.query.filter_by(email="avery2@rams.wssu.edu").first()
+        )
 
     def test_registration_rejects_password_mismatch(self):
         response = self.client.post(
@@ -126,7 +136,9 @@ class RamBookAppTests(unittest.TestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(Student.query.filter_by(email="avery3@rams.wssu.edu").first())
+        self.assertIsNone(
+            Student.query.filter_by(email="avery3@rams.wssu.edu").first()
+        )
 
     def test_registration_rejects_duplicate_email(self):
         self.create_student()
@@ -162,20 +174,21 @@ class RamBookAppTests(unittest.TestCase):
         self.create_student()
         response = self.login()
         self.assertEqual(response.status_code, 200)
+
         dashboard_response = self.client.get("/dashboard")
         self.assertEqual(dashboard_response.status_code, 200)
 
         logout_response = self.client.get("/logout", follow_redirects=True)
         self.assertEqual(logout_response.status_code, 200)
+
         protected_response = self.client.get("/dashboard")
         self.assertEqual(protected_response.status_code, 302)
 
     def test_marketplace_displays_available_book(self):
         seller = self.create_student()
-        book = self.create_book(seller)
+        self.create_book(seller)
         response = self.client.get("/marketplace")
         self.assertEqual(response.status_code, 200)
-        # The route renders successfully; template content is checked separately.
 
     def test_book_details_returns_404_for_missing_book(self):
         response = self.client.get("/books/99999")
@@ -205,44 +218,66 @@ class RamBookAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIsNotNone(Textbook.query.filter_by(title="Database Systems").first())
+        self.assertIsNotNone(
+            Textbook.query.filter_by(title="Database Systems").first()
+        )
 
     def test_student_cannot_edit_another_students_book(self):
         owner = self.create_student()
         book = self.create_book(owner)
+
         self.create_student(
             first_name="Second",
             student_id="222222222",
             email="second@rams.wssu.edu",
         )
+
         self.login(email="second@rams.wssu.edu")
-        response = self.client.get(f"/books/{book.id}/edit", follow_redirects=True)
+        response = self.client.get(
+            f"/books/{book.id}/edit",
+            follow_redirects=True,
+        )
+
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Textbook.query.get(book.id).title, "Introduction to Computer Science")
+        self.assertEqual(
+            db.session.get(Textbook, book.id).title,
+            "Introduction to Computer Science",
+        )
 
     def test_student_can_request_another_students_book(self):
         seller = self.create_student()
         book = self.create_book(seller)
+
         self.create_student(
             first_name="Buyer",
             student_id="222222222",
             email="buyer@rams.wssu.edu",
         )
+
         self.login(email="buyer@rams.wssu.edu")
         response = self.client.post(
             f"/books/{book.id}/request",
             data={"request_type": "Purchase"},
             follow_redirects=True,
         )
+
         self.assertEqual(response.status_code, 200)
         self.assertEqual(ExchangeRequest.query.count(), 1)
-        self.assertEqual(ExchangeRequest.query.first().request_type, "Purchase")
+        self.assertEqual(
+            ExchangeRequest.query.first().request_type,
+            "Purchase",
+        )
 
     def test_student_cannot_request_own_book(self):
         seller = self.create_student()
         book = self.create_book(seller)
+
         self.login()
-        self.client.post(f"/books/{book.id}/request", data={"request_type": "Purchase"})
+        self.client.post(
+            f"/books/{book.id}/request",
+            data={"request_type": "Purchase"},
+        )
+
         self.assertEqual(ExchangeRequest.query.count(), 0)
 
     def test_return_schedule_creates_return_record(self):
@@ -260,8 +295,11 @@ class RamBookAppTests(unittest.TestCase):
             },
             follow_redirects=True,
         )
+
         self.assertEqual(response.status_code, 200)
-        record = BookReturn.query.filter_by(email="avery@rams.wssu.edu").first()
+        record = BookReturn.query.filter_by(
+            email="avery@rams.wssu.edu"
+        ).first()
         self.assertIsNotNone(record)
         self.assertTrue(record.return_code.startswith("RAM-"))
 
@@ -277,24 +315,27 @@ class RamBookAppTests(unittest.TestCase):
             condition="Good",
             return_date="2026-12-10",
         )
+
         db.session.add(record)
         db.session.commit()
+
         response = self.client.post(
             "/returns/track",
             data={"returnCode": "ram-123456"},
         )
+
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"RAM-102850", response.data)
+        self.assertIn(b"RAM-123456", response.data)
 
     def test_return_tracking_reports_unknown_code(self):
         response = self.client.post(
             "/returns/track",
             data={"returnCode": "RAM-999999"},
         )
+
         self.assertEqual(response.status_code, 200)
-        # The current template is static, so this verifies the route handles an unknown code.
+        self.assertIn(b"Return code not found", response.data)
 
 
 if __name__ == "__main__":
-
     unittest.main(verbosity=2)

@@ -20,7 +20,6 @@
         <a href="{{ url_for('dashboard') }}">Dashboard</a>
         <a href="{{ url_for('login') }}">Login</a>
         <a href="{{ url_for('register') }}">Register</a>
-
     </nav>
 </header>
 
@@ -37,11 +36,13 @@
 
         <p>Enter your return confirmation code below.</p>
 
-        <form id="trackingForm">
+        <form id="trackingForm" method="POST"
+              action="{{ url_for('return_status') }}">
 
             <label for="returnCode">Return Confirmation Code</label>
 
-            <input type="text" id="returnCode"
+            <input type="text" id="returnCode" name="returnCode"
+                   value="{{ searched_code }}"
                    placeholder="Example: RAM-102850" required>
 
             <button type="submit" class="auth-btn">
@@ -50,61 +51,63 @@
 
         </form>
 
-        <p class="demo-note">
-            Demo codes: RAM-102850, RAM-102851, RAM-102852
-        </p>
+        {% if not_found %}
+            <p class="auth-message error" role="alert">
+                Return code not found. Please check your confirmation code.
+            </p>
+        {% endif %}
 
-        <div id="trackingError" role="status" hidden>
-            Return code not found. Please check your confirmation code.
-        </div>
+        {% if tracked_return %}
 
-        <div id="trackingResult" hidden>
+            <div id="trackingResult">
 
-            <h2>Return Information</h2>
+                <h2>Return Information</h2>
 
-            <p><strong>Textbook:</strong> <span id="trackedBook"></span></p>
+                <p><strong>Textbook:</strong> {{ tracked_return.book_title }}</p>
 
-            <p><strong>Return Code:</strong> <span id="trackedCode"></span></p>
+                <p><strong>Return Code:</strong> {{ tracked_return.return_code }}</p>
 
-            <p><strong>Status:</strong> <span id="trackedStatus"></span></p>
+                <p><strong>Status:</strong> {{ tracked_return.status }}</p>
 
-            <div class="return-timeline">
+                <div class="return-timeline">
 
-                <div class="timeline-step">
-                    <span class="timeline-circle">1</span>
-                    <div>
-                        <h3>Return Scheduled</h3>
-                        <p>Your return request has been created.</p>
+                    <div class="timeline-step {% if stage >= 1 %}timeline-active{% endif %}">
+                        <span class="timeline-circle">1</span>
+                        <div>
+                            <h3>Return Scheduled</h3>
+                            <p>Your return request has been created.</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="timeline-step">
-                    <span class="timeline-circle">2</span>
-                    <div>
-                        <h3>Textbook Dropped Off</h3>
-                        <p>Your textbook has been received.</p>
+                    <div class="timeline-step {% if stage >= 2 %}timeline-active{% endif %}">
+                        <span class="timeline-circle">2</span>
+                        <div>
+                            <h3>Textbook Dropped Off</h3>
+                            <p>Your textbook has been received.</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="timeline-step">
-                    <span class="timeline-circle">3</span>
-                    <div>
-                        <h3>Bookstore Verification</h3>
-                        <p>Bookstore staff are reviewing your return.</p>
+                    <div class="timeline-step {% if stage >= 3 %}timeline-active{% endif %}">
+                        <span class="timeline-circle">3</span>
+                        <div>
+                            <h3>Bookstore Verification</h3>
+                            <p>Bookstore staff are reviewing your return.</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="timeline-step">
-                    <span class="timeline-circle">4</span>
-                    <div>
-                        <h3>Return Completed</h3>
-                        <p>Your textbook return has been verified.</p>
+                    <div class="timeline-step {% if stage >= 4 %}timeline-active{% endif %}">
+                        <span class="timeline-circle">4</span>
+                        <div>
+                            <h3>Return Completed</h3>
+                            <p>Your textbook return has been verified.</p>
+                        </div>
                     </div>
+
                 </div>
 
             </div>
 
-        </div>
+        {% endif %}
 
     </div>
 
@@ -115,67 +118,6 @@
     <p>For Rams. By Rams.</p>
     <p>Unofficial WSSU student project.</p>
 </footer>
-
-<script>
-    const returns = {
-        "RAM-102850": {
-            book: "Principles of Microeconomics",
-            status: "Awaiting Drop-Off",
-            stage: 1
-        },
-        "RAM-102851": {
-            book: "Business Statistics",
-            status: "Completed",
-            stage: 4
-        },
-        "RAM-102852": {
-            book: "College Physics",
-            status: "Under Review",
-            stage: 3
-        }
-    };
-
-    document.getElementById("trackingForm")
-        .addEventListener("submit", function(event) {
-
-            event.preventDefault();
-
-            const code = document.getElementById("returnCode")
-                .value.trim().toUpperCase();
-
-            const result = document.getElementById("trackingResult");
-            const error = document.getElementById("trackingError");
-
-            if (!Object.prototype.hasOwnProperty.call(returns, code)) {
-                result.hidden = true;
-                error.hidden = false;
-                return;
-            }
-
-            const record = returns[code];
-
-            error.hidden = true;
-            result.hidden = false;
-
-            document.getElementById("trackedBook").textContent =
-                record.book;
-
-            document.getElementById("trackedCode").textContent =
-                code;
-
-            document.getElementById("trackedStatus").textContent =
-                record.status;
-
-            document.querySelectorAll(".timeline-step")
-                .forEach(function(step, index) {
-
-                    step.classList.toggle(
-                        "timeline-active",
-                        index < record.stage
-                    );
-                });
-        });
-</script>
 
 </body>
 </html>
