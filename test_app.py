@@ -2,6 +2,7 @@
 import os
 import unittest
 
+# Use an in-memory SQLite database for automated tests.
 os.environ["DATABASE_URL"] = "sqlite://"
 
 from app import app, db, Student, Textbook, ExchangeRequest, BookReturn
@@ -99,7 +100,9 @@ class RamBookAppTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        student = Student.query.filter_by(email="avery@rams.wssu.edu").first()
+        student = Student.query.filter_by(
+            email="avery@rams.wssu.edu"
+        ).first()
         self.assertIsNotNone(student)
         self.assertTrue(student.check_password("Password123"))
 
@@ -118,6 +121,23 @@ class RamBookAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(
             Student.query.filter_by(email="avery2@rams.wssu.edu").first()
+        )
+
+    def test_registration_rejects_password_mismatch(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "firstName": "Avery",
+                "lastName": "Ram",
+                "studentID": "900000003",
+                "email": "avery3@rams.wssu.edu",
+                "password": "Password123",
+                "confirmPassword": "Different123",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(
+            Student.query.filter_by(email="avery3@rams.wssu.edu").first()
         )
 
     def test_registration_rejects_duplicate_email(self):
@@ -280,7 +300,6 @@ class RamBookAppTests(unittest.TestCase):
         record = BookReturn.query.filter_by(
             email="avery@rams.wssu.edu"
         ).first()
-
         self.assertIsNotNone(record)
         self.assertTrue(record.return_code.startswith("RAM-"))
 
